@@ -225,6 +225,8 @@ async function resolveChat(){
     if(!u.ok&&u.error_code===409){await tgCall("deleteWebhook",{});u=await tgCall("getUpdates",{})}
     for(const x of (u.result||[]).reverse()){const c=(x.message||x.my_chat_member||{}).chat;
       if(c&&c.username&&c.username.toLowerCase()===TG_USERNAME.toLowerCase().replace("@","")){chatId=String(c.id);break}}
+    // запасной вариант: последний личный чат с ботом (боту пишешь только ты)
+    if(!chatId)for(const x of (u.result||[])){const c=(x.message||x.my_chat_member||{}).chat;if(c&&c.type==="private"){chatId=String(c.id);break}}
   }catch(e){}
   return chatId;
 }
