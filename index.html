@@ -221,7 +221,8 @@ const tgReady=()=>TG_BOT_TOKEN&&!TG_BOT_TOKEN.includes("ВСТАВЬ");
 let chatId=String(TG_CHAT_ID||"").trim();
 async function resolveChat(){
   if(chatId)return chatId;
-  try{const u=await tgCall("getUpdates",{});
+  try{let u=await tgCall("getUpdates",{});
+    if(!u.ok&&u.error_code===409){await tgCall("deleteWebhook",{});u=await tgCall("getUpdates",{})}
     for(const x of (u.result||[]).reverse()){const c=(x.message||x.my_chat_member||{}).chat;
       if(c&&c.username&&c.username.toLowerCase()===TG_USERNAME.toLowerCase().replace("@","")){chatId=String(c.id);break}}
   }catch(e){}
@@ -245,18 +246,21 @@ async function notify(text){
   return last;
 }
 // Режим проверки: добавь #test в конец ссылки
-if(location.hash==="#test")addEventListener("load",async()=>{
+async function runTest(){
   const box=document.createElement("pre");box.style.cssText="position:fixed;z-index:99;left:8px;right:8px;bottom:8px;max-height:60%;overflow:auto;background:#111;color:#7f7;font:13px/1.45 monospace;padding:12px;border-radius:12px;white-space:pre-wrap;user-select:text;-webkit-user-select:text";
   document.body.appendChild(box);const log=t=>box.textContent+=t+"\n";
   log("🔧 Проверка Telegram…");
   if(!TG_BOT_TOKEN||TG_BOT_TOKEN.includes("ВСТАВЬ")){log("❌ Не вставлен TG_BOT_TOKEN");return}
   try{const me=await tgCall("getMe",{});log(me.ok?"✅ Бот найден: @"+me.result.username:"❌ Токен неверный: "+me.description);if(!me.ok)return}
   catch(e){log("❌ Нет связи с api.telegram.org: "+e.message+"\nОткрой страницу по ссылке из интернета (не как файл и не в превью).");return}
-  try{const u=await tgCall("getUpdates",{});const ids={};(u.result||[]).forEach(x=>{const c=(x.message||x.my_chat_member||{}).chat;if(c)ids[c.id]=(c.username?"@"+c.username:"")+" "+(c.first_name||"")});
+  try{let u=await tgCall("getUpdates",{});if(!u.ok&&u.error_code===409){log("⚠️ У бота был webhook, отключаю…");await tgCall("deleteWebhook",{});u=await tgCall("getUpdates",{})}if(!u.ok)log("❌ getUpdates: "+u.description);const ids={};(u.result||[]).forEach(x=>{const c=(x.message||x.my_chat_member||{}).chat;if(c)ids[c.id]=(c.username?"@"+c.username:"")+" "+(c.first_name||"")});
     log(Object.keys(ids).length?"👤 Кто писал боту (chat_id):\n"+Object.entries(ids).map(([i,n])=>"   "+i+"  "+n).join("\n"):"⚠️ Боту ещё никто не писал. Открой бота в Telegram, нажми Start и обнови страницу.")}catch(e){}
   const r=await notify("✅ Тест: уведомления с сайта работают!");
   log(r&&r.ok?"✅ Тестовое сообщение отправлено, проверь Telegram":"❌ Ошибка отправки: "+(r&&r.description)+"\nПроверь TG_CHAT_ID (число из списка выше) и что ты нажал Start у бота.");
-});
+}
+const wantTest=()=>location.hash==="#test"||/[?&]test/.test(location.search);
+if(wantTest())addEventListener("load",runTest);
+addEventListener("hashchange",()=>{if(wantTest())runTest()});
 
 function hearts(el){
   const r=el.getBoundingClientRect();
